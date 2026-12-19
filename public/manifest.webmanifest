@@ -1,0 +1,25 @@
+{
+  "name": "Clearwell",
+  "short_name": "Clearwell",
+  "description": "Catat keuangan harian dengan cepat. Data tersimpan di perangkatmu.",
+  "lang": "id",
+  "start_url": ".",
+  "scope": ".",
+  "display": "standalone",
+  "orientation": "portrait",
+  "background_color": "#4b1d6e",
+  "theme_color": "#7aa7ff",
+  "icons": [
+    { "src": "icons/icon-192.png", "sizes": "192x192", "type": "image/png" },
+    { "src": "icons/icon-512.png", "sizes": "512x512", "type": "image/png" },
+    { "src": "icons/icon-maskable-512.png", "sizes": "512x512", "type": "image/png", "purpose": "maskable" }
+  ],
+  "shortcuts": [
+    {
+      "name": "Tambah transaksi",
+      "short_name": "Tambah",
+      "url": "./?add=1",
+      "icons": [{ "src": "icons/icon-192.png", "sizes": "192x192", "type": "image/png" }]
+    }
+  ]
+}
