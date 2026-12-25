@@ -1,7 +1,7 @@
 import type { ReactNode } from "react";
 import { ChartIcon, HomeIcon, ListIcon, SlidersIcon } from "./Icons";
 
-export type Page = "home" | "tx" | "budget" | "settings";
+export type Page = "home" | "tx" | "budget" | "settings" | "send";
 
 const TABS: [Page, string, ReactNode][] = [
   ["home", "Beranda", <HomeIcon key="h" />],
@@ -12,11 +12,10 @@ const TABS: [Page, string, ReactNode][] = [
 
 export function TabBar({ page, onChange }: { page: Page; onChange: (p: Page) => void }) {
   return (
-    <nav className="tabbar glass" aria-label="Navigasi utama" data-tour="tabbar">
+    <nav className="tabbar rd-nav glass" aria-label="Navigasi utama" data-tour="tabbar">
       {TABS.map(([p, label, icon]) => (
-        <button key={p} className={page === p ? "on" : ""} aria-current={page === p ? "page" : undefined} onClick={() => onChange(p)}>
+        <button key={p} className={page === p ? "on" : ""} aria-label={label} title={label} aria-current={page === p ? "page" : undefined} onClick={() => onChange(p)}>
           {icon}
-          <span>{label}</span>
         </button>
       ))}
     </nav>

@@ -4,13 +4,14 @@ import { backupStorage, budgetStorage, categoryStorage, hideStorage, lastStorage
 import { fmtDate, icon, monthLabel, monthTrend, parseBackup, rp, runRecurring, shiftMonth, sortTx, summarize, today, walletBalances, walletIdOf } from "./lib/domain";
 import type { QuickResult } from "./lib/quick";
 import { frequentTx, type Frequent } from "./lib/frequent";
-import { useTheme } from "./lib/theme";
+import { useMode, type Mode } from "./lib/theme";
 import { Donut, PALETTE, Trend } from "./components/Charts";
 import { BudgetForm, DataSheet, RecForm, TxForm } from "./components/Sheets";
 import { CategorySheet, TransferSheet, WalletSheet } from "./components/Manage";
-import { ThemeSheet } from "./components/ThemeSheet";
 import { QuickAdd } from "./components/QuickAdd";
 import { TabBar, type Page } from "./components/TabBar";
+import { SendPage } from "./components/SendPage";
+import { claimerStorage } from "./lib/storage";
 import { EyeIcon } from "./components/Icons";
 import { ExportSheet, ReimburseSheet } from "./components/Export";
 import { Tour, TOUR_STEPS } from "./components/Tour";
@@ -47,7 +48,7 @@ function loadLast(): LastUsed {
   return { type: l.type === "income" ? "income" : "expense", category: l.category && typeof l.category === "object" ? l.category : {}, walletId: l.walletId };
 }
 
-type Sheet = null | "tx" | "budget" | "rec" | "data" | "cats" | "wallets" | "transfer" | "theme" | "export" | "reimburse" | "features";
+type Sheet = null | "tx" | "budget" | "rec" | "data" | "cats" | "wallets" | "transfer" | "export" | "reimburse" | "features";
 type Toast = { text: string; label: string; run: () => void };
 
 export default function App() {
@@ -61,7 +62,9 @@ export default function App() {
   const [hidden, setHidden] = useState(() => hideStorage.load());
   const [ocrOn, setOcrOn] = useState(() => ocrStorage.load());
   const [last, setLast] = useState<LastUsed>(loadLast);
-  const [theme, setTheme] = useTheme();
+  const [mode, setMode] = useMode();
+  const isDark = mode === "dark" || (mode === "system" && typeof window !== "undefined" && window.matchMedia("(prefers-color-scheme: dark)").matches);
+  const [claimer, setClaimer] = useState<string>(() => claimerStorage.load());
   const pwa = usePwaInstall();
   const [backup, setBackup] = useState<{ last: number | null; snooze: number }>(() => {
     const b = backupStorage.load();
@@ -121,6 +124,16 @@ export default function App() {
   const cur = useMemo(() => summarize(tx, mk), [tx, mk]); // bulan berjalan (Beranda)
   const sel = useMemo(() => summarize(tx, month), [tx, month]); // bulan terpilih (Transaksi, Anggaran)
   const trend = useMemo(() => monthTrend(tx, month), [tx, month]);
+  const last7 = useMemo(() => {
+    const days = ["Min", "Sen", "Sel", "Rab", "Kam", "Jum", "Sab"];
+    return Array.from({ length: 7 }, (_, k) => {
+      const d = new Date(); d.setDate(d.getDate() - (6 - k));
+      const iso = `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, "0")}-${String(d.getDate()).padStart(2, "0")}`;
+      const v = tx.filter((t) => t.type === "expense" && t.date === iso).reduce((x, t) => x + t.amount, 0);
+      return { l: days[d.getDay()], v };
+    });
+  }, [tx]);
+  const last7Max = Math.max(1, ...last7.map((d) => d.v));
   const selItems = Object.entries(sel.monthExp).sort((a, b) => b[1] - a[1]);
   const selTotal = selItems.reduce((sum, [, v]) => sum + v, 0);
   const budgetList = Object.entries(budgets);
@@ -288,7 +301,15 @@ export default function App() {
     <UsedProofs.Provider value={usedProofs}>
       {page === "home" && (
         <>
-          <h1>Clearwell</h1>
+          <header className="rd-top">
+            <div className="rd-brand"><span className="rd-logo">C</span>Clearwell</div>
+            <div className="rd-tools">
+              <button className="rd-menu" aria-label={isDark ? "Ganti ke mode terang" : "Ganti ke mode gelap"} title={isDark ? "Mode terang" : "Mode gelap"} onClick={() => setMode(isDark ? "light" : "dark")}>{isDark ? "☀" : "☾"}</button>
+              <button className="rd-menu" aria-label="Pengaturan" onClick={() => go("settings")}>☰</button>
+            </div>
+          </header>
+          <h1 className="rd-title">Overview</h1>
+          <div className="rd-sub">Diperbarui {new Date().toLocaleDateString("id-ID", { day: "2-digit", month: "short", year: "numeric" })}</div>
           <QuickAdd
             cats={cats}
             wallets={wallets}
@@ -322,17 +343,21 @@ export default function App() {
             </div>
           )}
 
-          <div className="hero glass" data-tour="hero">
-            <div className="hd" style={{ marginBottom: 0 }}>
-              <span className="lbl">Total saldo</span>
-              <button className="eye" aria-label={hidden ? "Tampilkan nominal" : "Sembunyikan nominal"} aria-pressed={hidden} onClick={() => setHidden((h) => !h)}>
-                <EyeIcon off={hidden} />
-              </button>
-            </div>
-            <div className="bal">{money(totalBalance)}</div>
-            <div className="row">
-              <div className="mini"><span className="lbl">Masuk bulan ini</span><b className="inc">{money(cur.inc)}</b></div>
-              <div className="mini"><span className="lbl">Keluar bulan ini</span><b className="exp">{money(cur.exp)}</b></div>
+          <div className="rg-balance glass" data-tour="hero">
+            <div className="rg-label">Saldo kamu <button className="rg-eye" aria-label={hidden ? "Tampilkan nominal" : "Sembunyikan nominal"} aria-pressed={hidden} onClick={() => setHidden((h) => !h)}><EyeIcon off={hidden} /></button></div>
+            <div className="rg-amount">{money(totalBalance)}</div>
+            <div className="rg-delta">{money(cur.inc - cur.exp)} bulan ini</div>
+          </div>
+
+          <div className="rg-chart glass">
+            <div className="rg-chart-top"><span>Pengeluaran 7 hari terakhir</span><b>{rp(last7.reduce((x, d) => x + d.v, 0))}</b></div>
+            <div className="rg-bars">
+              {last7.map((d, i) => (
+                <div key={i} className="rg-col">
+                  <div className={`rg-bar${i === last7.length - 1 ? " on" : ""}`} style={{ height: `${Math.max(6, Math.round((d.v / last7Max) * 100))}%` }} title={rp(d.v)} />
+                  <span>{d.l}</span>
+                </div>
+              ))}
             </div>
           </div>
 
@@ -393,7 +418,7 @@ export default function App() {
 
       {page === "tx" && (
         <>
-          <h1>Transaksi</h1>
+          <h1 className="rd-title">Transaksi</h1>
           {monthNav}
           <div className="row" style={{ marginBottom: 14 }}>
             <div className="mini"><span className="lbl">Pemasukan</span><b className="inc">{money(sel.inc)}</b></div>
@@ -426,7 +451,7 @@ export default function App() {
 
       {page === "budget" && (
         <>
-          <h1>Anggaran</h1>
+          <h1 className="rd-title">Anggaran</h1>
           {monthNav}
           <div className="sec glass" data-tour="budget">
             <div className="hd"><h2>Anggaran bulanan</h2><button className="lnk" onClick={() => setSheet("budget")}>Atur</button></div>
@@ -486,9 +511,27 @@ export default function App() {
         </>
       )}
 
+      {page === "send" && (
+        <SendPage
+          cats={cats}
+          wallets={wallets}
+          balances={balances}
+          onSend={(t) => addTx(t)}
+          onBack={() => go("home")}
+        />
+      )}
+
       {page === "settings" && (
         <>
-          <h1>Pengaturan</h1>
+          <h1 className="rd-title">Pengaturan</h1>
+
+          <div className="pf glass">
+            <span className="pf-av">{(claimer || "K").trim()[0]?.toUpperCase()}</span>
+            <div style={{ flex: 1, minWidth: 0 }}>
+              <input className="pf-name" aria-label="Nama profil" placeholder="Nama kamu" value={claimer} onChange={(e) => { setClaimer(e.target.value); claimerStorage.save(e.target.value); }} />
+              <div className="lbl">{wallets.length} dompet · {tx.length} transaksi</div>
+            </div>
+          </div>
 
           {!pwa.installed && (
             <div className="sec glass">
@@ -515,8 +558,12 @@ export default function App() {
           </div>
 
           <div className="sec glass">
-            <div className="hd"><h2>Tampilan</h2><button className="lnk" onClick={() => setSheet("theme")}>Atur tema</button></div>
-            <div className="lbl">Mode, warna, dan efek kaca.</div>
+            <div className="hd"><h2>Tampilan</h2></div>
+            <div className="chips" role="group" aria-label="Mode tampilan">
+              {([["system", "Sistem"], ["light", "Terang"], ["dark", "Gelap"]] as [Mode, string][]).map(([m, l]) => (
+                <button key={m} className={`chip${mode === m ? " on" : ""}`} aria-pressed={mode === m} onClick={() => setMode(m)}>{l}</button>
+              ))}
+            </div>
           </div>
 
 
@@ -595,6 +642,9 @@ export default function App() {
       )}
 
       {fabVisible && <button className="fab" data-tour="fab" aria-label="Tambah transaksi" onClick={() => setSheet("tx")}>+</button>}
+      {page === "home" && (
+        <button className="rg-fab" aria-label="Catat transaksi baru" onClick={() => setSheet("tx")}>＋</button>
+      )}
       <TabBar page={page} onChange={go} />
 
       {toast && (
@@ -656,7 +706,6 @@ export default function App() {
       {sheet === "rec" && <RecForm cats={cats} wallets={wallets} onSave={(r) => setRecs((x) => [...x, r])} onClose={close} />}
       {sheet === "data" && <DataSheet getJson={getJson} onImport={doImport} onBackedUp={() => setBackup((b) => ({ ...b, last: Date.now() }))} onClose={close} />}
       {sheet === "cats" && <CategorySheet cats={cats} onChange={setCats} onClose={close} />}
-      {sheet === "theme" && <ThemeSheet theme={theme} onChange={setTheme} onClose={close} />}
       {sheet === "export" && <ExportSheet tx={tx} wallets={wallets} onClose={close} />}
       {sheet === "reimburse" && <ReimburseSheet tx={tx} wallets={wallets} cats={cats} onStatus={setReimburseStatus} onClose={close} />}
       {sheet === "features" && <FeaturesSheet onStartTour={() => { close(); setTour(true); }} onClose={close} />}

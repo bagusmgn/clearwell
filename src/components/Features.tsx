@@ -26,7 +26,7 @@ const GROUPS: { title: string; items: [string, string, string][] }[] = [
     ["📲", "Pasang dan offline", "Pasang ke layar utama agar terbuka seperti aplikasi dan tetap bisa dipakai tanpa internet."],
   ] },
   { title: "Tampilan dan privasi", items: [
-    ["🎨", "Tema kustom", "Mode terang atau gelap, warna sendiri, dan efek kaca yang bisa diatur."],
+    ["🌓", "Mode terang dan gelap", "Ikuti sistem, atau pilih terang atau gelap di Pengaturan."],
     ["👁️", "Sembunyikan nominal", "Ikon mata di kartu saldo menyamarkan angka saat di tempat umum."],
     ["🔒", "Data di perangkatmu", "Semua data dan pembacaan bukti terjadi di perangkat ini, tidak dikirim ke server."],
   ] },

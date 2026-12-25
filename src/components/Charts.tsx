@@ -1,4 +1,4 @@
-export const PALETTE = ["#0a7cff", "#8a5cff", "#ff7ac6", "#ffb020", "#2fd0a0", "#ff6b70"];
+export const PALETTE = ["#1f5e3b", "#3fa86a", "#8fd0a0", "#e0a94a", "#7fa8c9", "#d2473a"];
 
 interface TrendPoint {
   key: string;
