@@ -44,9 +44,7 @@ npm run build    # type-check + build produksi ke dist/
 - `src/lib/storage.ts` : adapter localStorage (ganti dengan API/backend nanti)
 - `src/lib/domain.ts` : kategori, format, perhitungan, transaksi berulang, parsing backup
 - `src/lib/quick.ts` : parser catat cepat ("makan siang 35rb kemarin")
-- `src/components/` : Charts (SVG), Sheets (form dan bottom sheet), QuickAdd, TabBar, Manage, ThemeSheet
-- `src/App.tsx` : state dan layout dashboard
-- `src/styles.css` : token tema light/dark dan gaya glass
+- `src/components/` : Charts (SVG), Sheets (form dan bottom sheet), QuickAdd, TabBar, Manage, 
 
 ## Key localStorage
 Prefix `glass-finance:` sengaja dipertahankan agar data yang sudah tersimpan tetap terbaca.

@@ -35,8 +35,18 @@ const hasWord = (text: string, w: string) => new RegExp(`(^|[^a-z0-9])${esc(w)}(
 const AMOUNT = /(rp\.?\s*)?(\d+(?:[.,]\d+)*)\s*(rb|ribu|k|jt|juta)?(?![a-z0-9])/gi;
 
 /** Mengubah satu kalimat ("makan siang 35rb kemarin") menjadi data transaksi. */
+/** Mengubah "3x5rb" / "3 x 5k" / "2x1,5jt" menjadi nominal total (3 x 5.000 = 15.000) sebelum parsing lain. */
+export function expandQuantity(text: string): string {
+  return text.replace(/\b(\d{1,3})\s*[x×]\s*(\d+(?:[.,]\d+)?)\s*(rb|ribu|k|jt|juta)?(?![a-z0-9])/gi, (_m, q: string, a: string, suf?: string) => {
+    const mult = suf ? (/^(jt|juta)$/i.test(suf) ? 1_000_000 : 1_000) : 1;
+    const unit = parseFloat(a.replace(",", ".")) * mult;
+    const total = Math.round(Number(q) * unit);
+    return isFinite(total) && total > 0 ? String(total) : _m;
+  });
+}
+
 export function parseQuick(input: string, cats: Categories, wallets: Wallet[], last?: LastUsed): QuickResult {
-  const s = input.trim();
+  const s = expandQuantity(input).trim();
   const lower = s.toLowerCase();
 
   // 1. nominal: pilih kecocokan paling meyakinkan (ada rb/jt/Rp, atau minimal 4 digit)
