@@ -1,6 +1,6 @@
 import { useEffect, useMemo, useReducer, useState } from "react";
 import type { Budgets, Categories, LastUsed, Recurring, ReimburseStatus, Transaction, Transfer, TxType, Wallet } from "./types";
-import { backupStorage, budgetStorage, categoryStorage, hideStorage, lastStorage, ocrStorage, tourStorage, onboardStorage, recurringStorage, transferStorage, txStorage, walletStorage } from "./lib/storage";
+import { backupStorage, budgetStorage, categoryStorage, hideStorage, goalStorage, lastStorage, ocrStorage, tourStorage, onboardStorage, recurringStorage, transferStorage, txStorage, walletStorage } from "./lib/storage";
 import { fmtDate, icon, monthLabel, monthTrend, parseBackup, rp, runRecurring, shiftMonth, sortTx, summarize, today, walletBalances, walletIdOf } from "./lib/domain";
 import type { QuickResult } from "./lib/quick";
 import { frequentTx, type Frequent } from "./lib/frequent";
@@ -14,6 +14,7 @@ import { SendPage } from "./components/SendPage";
 import { claimerStorage } from "./lib/storage";
 import { EyeIcon } from "./components/Icons";
 import { ExportSheet, ReimburseSheet } from "./components/Export";
+import { ReminderCard, WeeklyCard, ForecastCard, GoalsCard, GoalSheet } from "./components/HomeCards";
 import { Tour, TOUR_STEPS } from "./components/Tour";
 import { FeaturesSheet } from "./components/Features";
 import { STATUS_TAG } from "./lib/csv";
@@ -64,6 +65,9 @@ export default function App() {
   const [last, setLast] = useState<LastUsed>(loadLast);
   const [mode, setMode] = useMode();
   const isDark = mode === "dark" || (mode === "system" && typeof window !== "undefined" && window.matchMedia("(prefers-color-scheme: dark)").matches);
+  const [goals, setGoals] = useState(() => goalStorage.load());
+  const [goalSheet, setGoalSheet] = useState<null | { mode: "new" } | { mode: "deposit"; id: number }>(null);
+  const [fabOpen, setFabOpen] = useState(false);
   const [claimer, setClaimer] = useState<string>(() => claimerStorage.load());
   const pwa = usePwaInstall();
   const [backup, setBackup] = useState<{ last: number | null; snooze: number }>(() => {
@@ -93,6 +97,7 @@ export default function App() {
   useEffect(() => hideStorage.save(hidden), [hidden]);
   useEffect(() => ocrStorage.save(ocrOn), [ocrOn]);
   useEffect(() => lastStorage.save(last), [last]);
+  useEffect(() => goalStorage.save(goals), [goals]);
   useEffect(() => { if (!onboard) onboardStorage.save(true); }, [onboard]);
   useEffect(() => backupStorage.save(backup), [backup]);
   // Bersihkan gambar bukti yang tidak lagi dirujuk transaksi/transfer (ada masa tenggang 1 jam)
@@ -134,6 +139,31 @@ export default function App() {
     });
   }, [tx]);
   const last7Max = Math.max(1, ...last7.map((d) => d.v));
+
+  const iso = (d: Date) => `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, "0")}-${String(d.getDate()).padStart(2, "0")}`;
+  const ago = (n: number) => { const d = new Date(); d.setDate(d.getDate() - n); return iso(d); };
+  const todayCount = tx.filter((t) => t.date === today()).length;
+  const yesterdayTx = tx.filter((t) => t.date === ago(1));
+  const week = useMemo(() => {
+    const thisWeek = tx.filter((t) => t.type === "expense" && t.date >= ago(6) && t.date <= today()).reduce((x, t) => x + t.amount, 0);
+    const lastWeek = tx.filter((t) => t.type === "expense" && t.date >= ago(13) && t.date <= ago(7)).reduce((x, t) => x + t.amount, 0);
+    const cat = (from: string, to: string) => {
+      const m: Record<string, number> = {};
+      tx.filter((t) => t.type === "expense" && t.date >= from && t.date <= to).forEach((t) => (m[t.category] = (m[t.category] ?? 0) + t.amount));
+      return m;
+    };
+    const a = cat(ago(6), today()), b = cat(ago(13), ago(7));
+    let topCat: string | undefined, topDelta = 0;
+    Object.keys({ ...a, ...b }).forEach((c) => { const d = (a[c] ?? 0) - (b[c] ?? 0); if (Math.abs(d) > Math.abs(topDelta)) { topDelta = d; topCat = c; } });
+    return { thisWeek, lastWeek, topCat, topDelta: topCat ? topDelta : undefined };
+  }, [tx]);
+  const avgByCat = useMemo(() => {
+    const from = ago(90), m: Record<string, { s: number; n: number }> = {};
+    tx.filter((t) => t.type === "expense" && t.date >= from).forEach((t) => { const e = (m[t.category] ??= { s: 0, n: 0 }); e.s += t.amount; e.n += 1; });
+    const out: Record<string, number> = {};
+    Object.entries(m).forEach(([c, v]) => { if (v.n >= 3) out[c] = v.s / v.n; });
+    return out;
+  }, [tx]);
   const selItems = Object.entries(sel.monthExp).sort((a, b) => b[1] - a[1]);
   const selTotal = selItems.reduce((sum, [, v]) => sum + v, 0);
   const budgetList = Object.entries(budgets);
@@ -175,6 +205,10 @@ export default function App() {
   const allowance = (remaining + todaySpent) / daysLeft;
   const leftToday = allowance - todaySpent;
   const dayRatio = allowance > 0 ? todaySpent / allowance : todaySpent > 0 ? 2 : 0;
+  const forecast = useMemo(() => {
+    const net = tx.filter((t) => t.date >= ago(29) && t.date <= today()).reduce((x, t) => x + (t.type === "income" ? t.amount : -t.amount), 0);
+    return totalBalance + (net / 30) * daysLeft;
+  }, [tx, totalBalance, daysLeft]);
 
   // Tagihan mendatang: transaksi berulang (pengeluaran) yang jatuh tempo dalam 7 hari ke depan.
   // Yang tanggalnya sudah lewat/hari ini sudah tercatat otomatis, jadi jatuh tempo berikutnya bulan depan.
@@ -360,6 +394,13 @@ export default function App() {
               ))}
             </div>
           </div>
+
+          {todayCount === 0 && tx.length > 0 && (
+            <ReminderCard onAdd={() => setSheet("tx")} yesterdayCount={yesterdayTx.length} onRepeatYesterday={() => addMany(yesterdayTx.map((t) => ({ ...t, id: Date.now() + Math.random(), date: today() })))} />
+          )}
+          {tx.length > 0 && <WeeklyCard info={week} />}
+          {tx.length > 0 && <ForecastCard balance={totalBalance} forecast={forecast} daysLeft={daysLeft} />}
+          <GoalsCard goals={goals} onNew={() => setGoalSheet({ mode: "new" })} onSave={(id) => setGoalSheet({ mode: "deposit", id })} />
 
           {budgetList.length === 0 ? (
             <div className="sec glass" data-tour="daily">
@@ -643,7 +684,16 @@ export default function App() {
 
       {fabVisible && <button className="fab" data-tour="fab" aria-label="Tambah transaksi" onClick={() => setSheet("tx")}>+</button>}
       {page === "home" && (
-        <button className="rg-fab" aria-label="Catat transaksi baru" onClick={() => setSheet("tx")}>＋</button>
+        <>
+          {fabOpen && (
+            <div className="fabmenu" role="menu">
+              <button role="menuitem" onClick={() => { setFabOpen(false); setPrefill({ type: "expense" }); setSheet("tx"); }}>↗ Pengeluaran</button>
+              <button role="menuitem" onClick={() => { setFabOpen(false); setPrefill({ type: "income", category: cats.income[0]?.[0] }); setSheet("tx"); }}>↘ Pemasukan</button>
+              <button role="menuitem" onClick={() => { setFabOpen(false); setSheet("transfer"); }}>⇄ Transfer</button>
+            </div>
+          )}
+          <button className="rg-fab" aria-label="Catat transaksi baru" aria-expanded={fabOpen} onClick={() => setFabOpen((o) => !o)} style={{ transform: fabOpen ? "rotate(45deg)" : undefined }}>＋</button>
+        </>
       )}
       <TabBar page={page} onChange={go} />
 
@@ -682,8 +732,19 @@ export default function App() {
         />
       )}
 
+      {goalSheet && (
+        <GoalSheet
+          mode={goalSheet.mode === "new" ? "new" : "deposit"}
+          goal={goalSheet.mode === "deposit" ? goals.find((g) => g.id === goalSheet.id) : undefined}
+          onSaveNew={(name, target) => setGoals((g) => [...g, { id: Date.now(), name, target, saved: 0 }])}
+          onDeposit={(add) => setGoals((g) => g.map((x) => (goalSheet.mode === "deposit" && x.id === goalSheet.id ? { ...x, saved: x.saved + add } : x)))}
+          onClose={() => setGoalSheet(null)}
+        />
+      )}
+
       {(sheet === "tx" || editing) && (
         <TxForm
+          avg={avgByCat}
           key={editing?.id ?? (prefill ? "prefill" : "new")}
           initial={editing ?? undefined}
           prefill={prefill ?? undefined}

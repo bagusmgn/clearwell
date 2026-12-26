@@ -116,7 +116,12 @@ function findDate(text: string, todayIso: string): string | undefined {
   return undefined;
 }
 
-const INCOME_RE = /(?:dana|uang|saldo|transfer|pembayaran|setoran)\s+masuk|diterima|menerima|received|terima\s+(?:dana|uang)/i;
+// Penanda pemasukan: kata kuat (gaji, bonus, dll) atau kombinasi "masuk"/"diterima".
+const INCOME_STRONG = /\b(gaji|upah|salary|payroll|bonus|thr|penghasilan|refund|cashback|dividen|bunga\s+(?:tabungan|deposito)|setoran|diterima|menerima|received|dana\s+masuk|uang\s+masuk|saldo\s+masuk|pemasukan|incoming\s+money)\b/i;
+const INCOME_MASUK = /\b(transfer|trf|mutasi|kredit|credit|dana|uang|saldo|pembayaran|setoran|transaksi)\s+masuk\b|\bmasuk\s+(?:ke|ke\s+rekening)\b|\bsaldo\s+bertambah\b/i;
+// Penanda pengeluaran: kalau ada, pemasukan tidak diambil (mencegah bukti bayar salah jadi pemasukan)
+const EXPENSE_RE = /\b(bayar|pembayaran|belanja|debit|tarik\s+tunai|kirim\s+ke|transfer\s+ke|trf\s+ke|dibayar|pembelian|qris|top\s?-?up|tagihan)\b/i;
+const INCOME_RE = { test: (t: string) => (INCOME_STRONG.test(t) || INCOME_MASUK.test(t)) && !(EXPENSE_RE.test(t) && !/\b(gaji|upah|salary|payroll|bonus|thr|refund|cashback|diterima|menerima|received)\b/i.test(t)) };
 const PURPOSE_LABEL = /^(?:keterangan|berita|catatan|pesan|deskripsi)\b\s*[:：-]?\s*(.*)$/i;
 const PARTY_LABEL = /^(?:nama\s+merchant|merchant|nama\s+penerima|penerima|kepada|tujuan|ke|to)\b\s*[:：-]?\s*(.*)$/i;
 // kata label yang bukan isi (jika nilai kosong dan baris berikutnya ternyata label lain)
@@ -191,7 +196,9 @@ export function mergeReceipt(base: QuickResult, info: ReceiptInfo | undefined, c
   if (!base.hasDate && info.date) out.date = info.date;
   if (base.type !== "income" && info.type && info.type !== base.type) {
     out.type = info.type;
-    out.category = cats[info.type].find((c) => c[0] === "Lainnya")?.[0] ?? cats[info.type][0]?.[0] ?? "Lainnya";
+    const kw = info.note ?? "";
+    const gaji = cats.income.find((c) => /gaji|salary/i.test(c[0]) && /gaji|salary/i.test(kw + " " + (base.note ?? "")));
+    out.category = gaji?.[0] ?? cats[info.type].find((c) => c[0] === "Lainnya")?.[0] ?? cats[info.type][0]?.[0] ?? "Lainnya";
   }
   if (!base.note && info.note) out.note = info.note;
   if (!base.hasCategory && info.note) {

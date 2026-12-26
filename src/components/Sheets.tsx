@@ -71,7 +71,8 @@ export function WalletSelect({ wallets, value, onChange }: { wallets: Wallet[]; 
   );
 }
 
-export function TxForm({ initial, prefill, cats, wallets, usage, last, onSave, onClose }: {
+export function TxForm({ initial, prefill, cats, wallets, usage, last, avg, onSave, onClose }: {
+  avg?: Record<string, number>;
   initial?: Transaction;
   prefill?: Partial<Transaction>;
   cats: Categories;
@@ -109,6 +110,9 @@ export function TxForm({ initial, prefill, cats, wallets, usage, last, onSave, o
     <Sheet title={initial ? "Edit transaksi" : "Transaksi baru"} onClose={onClose}>
       <TypeSeg type={type} onPick={pick} />
       <Field label="Jumlah (Rp)"><AmountInput value={amount} onChange={setAmount} autoFocus /></Field>
+      {type === "expense" && avg && avg[category] && Number(amount) > 5 * avg[category] && (
+        <div className="bnote warn">⚠️ Nominal ini {Math.round(Number(amount) / avg[category])}× rata-rata {category} kamu. Pastikan tidak salah ketik.</div>
+      )}
       <Field label="Kategori">
         <div className="chips">
           {missing && <button type="button" className="chip on">💸 {category}</button>}
