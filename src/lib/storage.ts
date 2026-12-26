@@ -50,3 +50,5 @@ export const backupStorage = createStore<{ last: number | null; snooze: number }
 export const ocrStorage = createStore<boolean>("glass-finance:ocr:v1", () => true, (v) => typeof v === "boolean");
 export const tourStorage = createStore<boolean>("glass-finance:tour:v1", () => false, (v) => typeof v === "boolean");
 export const claimerStorage = createStore<string>("glass-finance:claimer:v1", () => "", (v) => typeof v === "string");
+export interface Goal { id: number; name: string; target: number; saved: number; }
+export const goalStorage = createStore<Goal[]>("glass-finance:goals:v1", () => [], isArray);
