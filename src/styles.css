@@ -454,3 +454,8 @@ html.rd .hc{padding:16px 18px}
 .fabmenu button{border:0;border-radius:999px;background:#fff;color:var(--text);padding:12px 18px;font:inherit;font-weight:600;box-shadow:0 10px 24px rgba(20,50,30,.18);cursor:pointer;text-align:left}
 html.rd[data-theme="dark"] .fabmenu button{background:#1f2e25}
 .rg-fab{transition:transform .2s ease}
+/* segmen (Semua/Masuk/Keluar, Harian/Bulanan, dll): teks aktif harus kontras dengan latar putih */
+html.rd .seg button.on{background:#fff;color:var(--text);box-shadow:0 1px 4px rgba(0,0,0,.08)}
+html.rd[data-theme="dark"] .seg button.on{background:#2a3d32;color:var(--text)}
+html.rd[data-theme="dark"] .bar{background:#24332a}
+html.rd[data-theme="dark"] .bar i{background:#3fa86a}
